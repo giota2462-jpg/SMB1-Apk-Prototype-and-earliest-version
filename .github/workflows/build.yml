@@ -1,11 +1,12 @@
 
-name: Build SMB test APK
+name: Build SMB test
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - '**'
+      - 'SMB-test.zip'
+      - '.github/workflows/build.yml'
 
 jobs:
   build:
@@ -19,30 +20,34 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Unzip game
+      - name: UNZIP SMB-test.zip
         run: |
-          unzip -o SMB-test.zip -d SMB-test
+          mkdir -p extracted
+          unzip -o SMB-test.zip -d extracted
+          find extracted -type f
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
 
-      - name: Find Android project
+      - name: Find and Build Android Project
         run: |
-          PROJECT_DIR=$(dirname "$(find SMB-test -name settings.gradle -type f | head -n 1)")
-          if [ -z "$PROJECT_DIR" ] || [ ! -f "$PROJECT_DIR/app/build.gradle" ]; then
-            echo "Android project not found!"
-            find SMB-test -maxdepth 5 -type f
+          APP_FILE=$(find extracted -type f -path '*/app/build.gradle' | head -n 1)
+
+          if [ -z "$APP_FILE" ]; then
+            echo "ERROR: app/build.gradle not found"
             exit 1
           fi
-          echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
 
-      - name: Build APK
-        run: gradle -p "$PROJECT_DIR" :app:assembleDebug
+          PROJECT_DIR=$(dirname "$(dirname "$APP_FILE")")
 
-      - name: Upload APK
+          echo "Building from: $PROJECT_DIR"
+
+          gradle -p "$PROJECT_DIR" assembleDebug
+
+      - name: Upload SMB test APK
         uses: actions/upload-artifact@v4
         with:
-          name: SMB-test
-          path: SMB-test/**/build/outputs/apk/debug/app-debug.apk
+          name: SMB-test-APK
+          path: extracted/**/app/build/outputs/apk/debug/app-debug.apk
